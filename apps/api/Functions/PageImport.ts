@@ -99,8 +99,11 @@ export function readThemePages(
   locale: string = DEFAULT_PAGE_LOCALE
 ): Array<{ slug: string; page?: PageData; error?: string }> {
   const rootDir = path.join(themeDir, "content", "pages");
-  const localeDir = path.join(rootDir, locale);
-  const pagesDir = locale !== DEFAULT_PAGE_LOCALE && LOCALE_DIR_RE.test(locale) && isDirectory(localeDir) ? localeDir : rootDir;
+  // `locale` comes from the request: it only selects one of the folders
+  // actually found in the theme, and the path is built from that folder's
+  // own name — never from the requested value.
+  const localeFolder = themePageLocales(themeDir).find((name) => name !== DEFAULT_PAGE_LOCALE && name === locale);
+  const pagesDir = localeFolder ? path.join(rootDir, localeFolder) : rootDir;
   if (!isDirectory(pagesDir)) return [];
   return fs
     .readdirSync(pagesDir)
