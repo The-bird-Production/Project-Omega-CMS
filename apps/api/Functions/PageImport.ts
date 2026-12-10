@@ -61,14 +61,54 @@ export function activeThemeDir(themesDir = path.resolve(process.cwd(), "Themes")
   return null;
 }
 
-// Every content/pages/*.json of a theme folder, each parsed or with the
-// reason it can't be imported.
-export function readThemePages(themeDir: string): Array<{ slug: string; page?: PageData; error?: string }> {
+// Language of the pages directly in content/pages/ — the site's default
+// locale (see apps/web/i18n/routing.js). Other languages live in
+// content/pages/<locale>/.
+export const DEFAULT_PAGE_LOCALE = "fr";
+
+const LOCALE_DIR_RE = /^[a-z]{2}$/;
+
+function isDirectory(p: string): boolean {
+  try {
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+// Languages a theme ships pages for: always the default one, plus each
+// content/pages/<locale>/ folder (two lowercase letters, e.g. "en").
+export function themePageLocales(themeDir: string): string[] {
   const pagesDir = path.join(themeDir, "content", "pages");
-  if (!fs.existsSync(pagesDir)) return [];
+  const others = isDirectory(pagesDir)
+    ? fs
+        .readdirSync(pagesDir)
+        .filter((name) => LOCALE_DIR_RE.test(name) && name !== DEFAULT_PAGE_LOCALE && isDirectory(path.join(pagesDir, name)))
+        .sort()
+    : [];
+  return [DEFAULT_PAGE_LOCALE, ...others];
+}
+
+// Every page of a theme folder for `locale`, each parsed or with the
+// reason it can't be imported: content/pages/<locale>/*.json for a
+// language the theme has a folder for, content/pages/*.json otherwise
+// (the default language, and any language the theme doesn't translate —
+// exactly what every theme got before per-language folders existed).
+export function readThemePages(
+  themeDir: string,
+  locale: string = DEFAULT_PAGE_LOCALE
+): Array<{ slug: string; page?: PageData; error?: string }> {
+  const rootDir = path.join(themeDir, "content", "pages");
+  // `locale` comes from the request: it only selects one of the folders
+  // actually found in the theme, and the path is built from that folder's
+  // own name — never from the requested value.
+  const localeFolder = themePageLocales(themeDir).find((name) => name !== DEFAULT_PAGE_LOCALE && name === locale);
+  const pagesDir = localeFolder ? path.join(rootDir, localeFolder) : rootDir;
+  if (!isDirectory(pagesDir)) return [];
   return fs
     .readdirSync(pagesDir)
-    .filter((file) => file.endsWith(".json"))
+    // Files only: a per-language folder is never a page.
+    .filter((file) => file.endsWith(".json") && fs.statSync(path.join(pagesDir, file)).isFile())
     .sort()
     .map((file) => {
       const fallbackSlug = file.slice(0, -".json".length);

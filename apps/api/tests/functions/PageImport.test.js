@@ -13,7 +13,7 @@ jest.unstable_mockModule("@omega/db", () => ({
 }));
 jest.unstable_mockModule("../../Functions/RevalidateWeb.js", () => ({ revalidateWebPaths: revalidateMock }));
 
-const { parsePageData, readThemePages, activeThemeDir, importPages } = await import("../../Functions/PageImport.js");
+const { parsePageData, readThemePages, activeThemeDir, importPages, themePageLocales } = await import("../../Functions/PageImport.js");
 
 // A theme folder laid out like apdm-omega-theme: theme.json + content/pages/*.json.
 function makeTheme(pages) {
@@ -62,6 +62,25 @@ describe("theme pages on disk", () => {
     expect(pages.map((p) => p.slug)).toEqual(["broken", "faq", "home"]);
     expect(pages[0].error).toBeTruthy();
     expect(pages[1].page).toEqual({ slug: "faq", title: "FAQ", body: [{ type: "accordion" }] });
+  });
+
+  test("reads each language's pages from content/pages/<locale>/, the default ones otherwise", () => {
+    const themesDir = makeTheme({
+      "faq.json": { title: "FAQ", body: [] },
+      "home.json": { title: "Accueil", body: [] },
+    });
+    const dir = path.join(themesDir, "apdm");
+    fs.mkdirSync(path.join(dir, "content", "pages", "en"));
+    fs.writeFileSync(path.join(dir, "content", "pages", "en", "home.json"), JSON.stringify({ title: "Home", body: [] }));
+    const titles = (pages) => pages.map((p) => `${p.slug}:${p.page?.title}`);
+
+    expect(themePageLocales(dir)).toEqual(["fr", "en"]);
+    // The "en" folder itself is never taken for a page.
+    expect(titles(readThemePages(dir))).toEqual(["faq:FAQ", "home:Accueil"]);
+    expect(titles(readThemePages(dir, "fr"))).toEqual(["faq:FAQ", "home:Accueil"]);
+    expect(titles(readThemePages(dir, "en"))).toEqual(["home:Home"]);
+    // No folder for that language: the default pages, as before.
+    expect(titles(readThemePages(dir, "de"))).toEqual(["faq:FAQ", "home:Accueil"]);
   });
 
   test("no active theme when only the default one is installed", () => {

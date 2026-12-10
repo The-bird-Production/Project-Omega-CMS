@@ -25,7 +25,9 @@ export const listThemePages = async (req: Request, res: Response) => {
     const theme = activeThemeDir();
     if (!theme) return res.json({ theme: null, pages: [] });
     const locale = typeof req.query.locale === "string" && /^[a-z]{2}$/.test(req.query.locale) ? req.query.locale : "fr";
-    const entries = readThemePages(theme.dir);
+    // The theme's pages in that language (content/pages/<locale>/), or its
+    // default ones when it doesn't translate them.
+    const entries = readThemePages(theme.dir, locale);
     const existing = await prisma.page.findMany({
       where: { locale, slug: { in: entries.map((e) => e.slug) } },
       select: { slug: true },
@@ -54,10 +56,13 @@ export const importThemePages = async (req: Request, res: Response) => {
     const theme = activeThemeDir();
     if (!theme) return res.status(404).json({ message: "Aucun thème installé : seul le thème par défaut est actif." });
     const wanted = Array.isArray(req.body?.slugs) ? new Set(req.body.slugs.map(String)) : null;
-    const pages = readThemePages(theme.dir)
+    // Same language for reading the theme's files and for the imported pages
+    // (it used to read the French files whatever language was chosen).
+    const locale = requestLocale(req);
+    const pages = readThemePages(theme.dir, locale)
       .filter((e) => !wanted || wanted.has(e.slug))
       .flatMap((e) => (e.page ? [e.page] : []));
-    const results = await importPages(pages, { overwrite: req.body?.overwrite === true, locale: requestLocale(req) });
+    const results = await importPages(pages, { overwrite: req.body?.overwrite === true, locale });
     res.json(summary(results));
   } catch (err) {
     console.error("Erreur lors de l'import des pages du thème :", err);

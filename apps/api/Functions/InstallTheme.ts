@@ -6,7 +6,7 @@ import { assertInside, assertSafeZipEntries, movePath, requestClientRebuild } fr
 import { compileComponentsInPlace } from "./compileComponent.js";
 import { parseRepoInput, fetchLatestRelease, downloadReleaseArchive, unwrapSingleTopLevelDir, repoToLocalId } from "./githubRelease.js";
 import { isRunningInDocker } from "./Updater/gitState.js";
-import { readThemePages, importPages } from "./PageImport.js";
+import { readThemePages, importPages, themePageLocales } from "./PageImport.js";
 
 function moveInto(srcDir: string, destDir: string): void {
   if (!fs.existsSync(srcDir)) return;
@@ -43,12 +43,16 @@ function collectComponentFilesToCompile(componentsDir: string): string[] {
 // edit) is left alone — this only ever fills in what's missing. The same
 // import, with an "overwrite" option, is available from the admin
 // (Pages → Importer, see Controllers/Pages/ImportPagesController.ts).
+// Each language the theme ships (content/pages/ for the default one,
+// content/pages/<locale>/ for the others) is seeded into that locale.
 async function seedThemePages(themeDir: string): Promise<void> {
-  const pages = readThemePages(themeDir);
-  for (const { slug, error } of pages) {
-    if (error) console.error(`Impossible d'importer la page "${slug}" du thème : ${error}`);
+  for (const locale of themePageLocales(themeDir)) {
+    const pages = readThemePages(themeDir, locale);
+    for (const { slug, error } of pages) {
+      if (error) console.error(`Impossible d'importer la page "${slug}" (${locale}) du thème : ${error}`);
+    }
+    await importPages(pages.flatMap(({ page }) => (page ? [page] : [])), { locale });
   }
-  await importPages(pages.flatMap(({ page }) => (page ? [page] : [])));
 }
 
 // Only one non-default theme is ever "active" — getCurrentTheme() (see

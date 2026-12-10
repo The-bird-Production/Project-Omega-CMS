@@ -404,6 +404,26 @@ fichiers `.json` à ce format envoyés depuis l'ordinateur — le nom du
 fichier donne l'adresse de la page, sauf si le JSON contient un champ
 `slug`.
 
+#### Pages par langue (`content/pages/<locale>/`)
+
+Les fichiers placés directement dans `content/pages/` sont les pages de
+la langue par défaut du site (français). Pour livrer aussi des pages dans
+une autre langue, placez-les dans un sous-dossier nommé d'après le code
+de la langue sur deux lettres, avec le même format de fichier :
+
+```
+content/pages/home.json      → page d'accueil en français (/)
+content/pages/faq.json       → /faq
+content/pages/en/home.json   → page d'accueil en anglais (/en)
+content/pages/en/faq.json    → /en/faq
+```
+
+À l'installation, chaque langue est importée dans la langue correspondante
+(toujours sans écraser une page existante). Dans l'admin, la langue
+choisie dans **Pages → Importer** détermine quel dossier est lu. Une
+langue sans sous-dossier reprend les pages de `content/pages/` : un thème
+qui n'est pas traduit se comporte exactement comme avant.
+
 Le menu de navigation, lui, n'est **pas** créé automatiquement — voir la
 section suivante.
 
